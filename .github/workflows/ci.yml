@@ -20,6 +20,6 @@ jobs:
         with:
           python-version: "3.11"
       - name: نصب پروژه و وابستگی‌های توسعه
-        run: python -m pip install -e ".[dev]"
+        run: python -m pip install -e ".[dev,pdf]"
       - name: اجرای آزمون‌ها
         run: python -m pytest -q
