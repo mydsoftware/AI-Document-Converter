@@ -1,5 +1,4 @@
 """رابط خط فرمان فارسی مبدل همه‌کاره."""
-
 from __future__ import annotations
 
 import argparse
@@ -12,11 +11,19 @@ from .core.executor import ConversionExecutor
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="adc", description="مبدل هوشمند همه‌کاره با OCR و هوش مصنوعی محلی")
     sub = parser.add_subparsers(dest="command", required=True)
+
     convert = sub.add_parser("convert", help="تبدیل فایل")
     convert.add_argument("input", type=Path, help="مسیر فایل ورودی")
     convert.add_argument("--to", required=True, dest="target_format", help="فرمت خروجی")
     convert.add_argument("--output", type=Path, help="مسیر فایل خروجی")
     convert.add_argument("--language", default="fa", help="زبان پردازش")
+
+    analyze = sub.add_parser("analyze-pdf", help="تحلیل ساختار PDF و تولید گزارش")
+    analyze.add_argument("input", type=Path, help="مسیر فایل PDF")
+    analyze.add_argument("--output", type=Path, default=Path("analysis"), help="پوشه گزارش و دارایی‌ها")
+    analyze.add_argument("--dpi", type=int, default=144, help="وضوح پیش‌نمایش صفحات (36 تا 600)")
+    analyze.add_argument("--no-previews", action="store_true", help="عدم تولید تصاویر پیش‌نمایش")
+
     info = sub.add_parser("system", help="نمایش سخت‌افزار و پیشنهاد AI")
     info.add_argument("--ai", action="store_true", help="نمایش وضعیت AI")
     return parser
@@ -24,6 +31,29 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+
+    if args.command == "analyze-pdf":
+        from ai_document_converter.pdf.layout_analyzer import (
+            PDFLayoutAnalyzer, PDFLayoutOptions, write_analysis_report,
+        )
+        try:
+            report = PDFLayoutAnalyzer().analyze(
+                args.input,
+                output_dir=args.output,
+                options=PDFLayoutOptions(
+                    dpi=args.dpi,
+                    render_previews=not args.no_previews,
+                ),
+            )
+            report_path = write_analysis_report(report, args.output)
+            print(f"تحلیل انجام شد: {report_path}")
+            print(f"نوع سند: {report['document_type']}")
+            print(f"تعداد صفحات: {report['page_count']}")
+            return 0
+        except Exception as exc:
+            print(f"خطا در تحلیل PDF: {exc}")
+            return 1
+
     if args.command == "system":
         from ai_document_converter.ai.model_selector import AIModelSelector
         from ai_document_converter.system.hardware import detect_hardware
